@@ -3,7 +3,7 @@ module github.com/go-fries/fries/mysql/canal/v4
 go 1.26.0
 
 require (
-	github.com/go-mysql-org/go-mysql v1.13.0
+	github.com/go-mysql-org/go-mysql v1.17.0
 	golang.org/x/sync v0.25.0
 )
 

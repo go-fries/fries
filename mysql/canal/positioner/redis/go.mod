@@ -12,7 +12,7 @@ require (
 	github.com/go-fries/fries/codec/json/v4 v4.3.0
 	github.com/go-fries/fries/codec/v4 v4.3.0
 	github.com/go-fries/fries/mysql/canal/v4 v4.3.0
-	github.com/go-mysql-org/go-mysql v1.13.0
+	github.com/go-mysql-org/go-mysql v1.17.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/stretchr/testify v1.12.1
 )
