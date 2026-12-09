@@ -27,7 +27,7 @@ require (
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/pingcap/errors v0.11.5-0.20261204074932-97b7cd511164 // indirect
 	github.com/pingcap/failpoint v0.0.0-20261116082356-6de31e1f756d // indirect
-	github.com/pingcap/log v1.1.1-0.20261116082314-0504f36ee733 // indirect
+	github.com/pingcap/log v1.1.1-0.20261209131241-bd396e2ca273 // indirect
 	github.com/pingcap/tidb/pkg/parser v0.0.0-20260802155152-c25caa6b2d25 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
