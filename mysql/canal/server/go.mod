@@ -16,7 +16,7 @@ require (
 	github.com/go-mysql-org/go-mysql v1.13.0 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/pingcap/errors v0.11.5-0.20261204074932-97b7cd511164 // indirect
 	github.com/pingcap/failpoint v0.0.0-20261209131121-b465a999a6bc // indirect
 	github.com/pingcap/log v1.1.1-0.20261209131241-bd396e2ca273 // indirect
