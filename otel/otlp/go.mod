@@ -5,7 +5,7 @@ go 1.26.0
 replace github.com/go-fries/fries/lifecycle/v4 => ../../lifecycle
 
 require (
-	github.com/go-fries/fries/lifecycle/v4 v4.3.0
+	github.com/go-fries/fries/lifecycle/v4 v4.4.0
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/contrib/instrumentation/host v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/runtime v0.73.0
