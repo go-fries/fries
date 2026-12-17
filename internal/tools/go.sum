@@ -230,6 +230,8 @@ github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeO
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
 github.com/firefart/nonamedreturns v1.0.8 h1:iB32Dl17zJl1zlVEj/WlUWgx0HiRyQ85OUw1WHa4/II=
 github.com/firefart/nonamedreturns v1.0.8/go.mod h1:vxFNvm5AfP/8rgAKFzYmnqx0yp1HjrYsErZ9pHPTznA=
+github.com/flc1125/go-build-tools v0.2.0 h1:r7ND96USvD4vpqzAaHKNaLKRRHpEG3ZykXnI0/Dv16g=
+github.com/flc1125/go-build-tools v0.2.0/go.mod h1:xboNJCELohe8S4RHHwBSwbG/B2pHbGglRkdZu2Mm6TQ=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
@@ -665,8 +667,6 @@ go.opentelemetry.io/build-tools v0.32.0 h1:y5d9MFKgLmcL0byy5lENKWN2EAhMpCjVdW9AM
 go.opentelemetry.io/build-tools v0.32.0/go.mod h1:uoWO0azWoD4ngJjq4qfPSdRDXVgL7JZU00o7Z9XfGGg=
 go.opentelemetry.io/build-tools/crosslink v0.32.0 h1:W0UvhrARew9uFYLymnoYyLB6wqi0zJbn0Sh6LFph5bM=
 go.opentelemetry.io/build-tools/crosslink v0.32.0/go.mod h1:kIkS29tWb7ohv1haL3S2o9Wh9ob1flPykxaYmvwz438=
-go.opentelemetry.io/build-tools/multimod v0.32.0 h1:SmIh9/pOz1YOyLtNunyqSJecYW/cjrtHoxY1Kt3J/G4=
-go.opentelemetry.io/build-tools/multimod v0.32.0/go.mod h1:id6ZrBECCk0iqpHUP+MEOaJZ0FEdWttoYAGpI1JX41Y=
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0 h1:WE8m2HQ/GJ4YrD6Czhz2SD8mk+pw3MDW6auqxuWZKb0=
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0/go.mod h1:2YNorYTbKlfeMUPprpE1dtb9A2xcxD52UebsYJRVY1w=
 go.opentelemetry.io/otel v1.48.0 h1:+B+p9J2Mt8jNFzbQddQzBt5dcwIzjYZVeRE1pPaTI6Y=
