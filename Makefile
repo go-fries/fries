@@ -33,7 +33,7 @@ GOCOVMERGE = $(TOOLS)/gocovmerge
 $(TOOLS)/gocovmerge: PACKAGE=github.com/wadey/gocovmerge
 
 MULTIMOD = $(TOOLS)/multimod
-$(TOOLS)/multimod: PACKAGE=go.opentelemetry.io/build-tools/multimod
+$(TOOLS)/multimod: PACKAGE=github.com/flc1125/go-build-tools/cmd/multimod
 
 CODECOVFIX = $(TOOLS)/codecovfix
 $(TOOLS)/codecovfix: PACKAGE=github.com/go-fries/fries/$(TOOLS_MOD_PATH)/v4/codecovfix
@@ -261,7 +261,15 @@ verify-mods: $(MULTIMOD)
 .PHONY: prerelease
 prerelease: verify-mods
 	@[ "${MODSET}" ] || ( echo ">> env var MODSET is not set"; exit 1 )
-	$(MULTIMOD) prerelease -m ${MODSET}
+	@changes=$$($(GIT) status --porcelain --untracked-files=normal) || exit 1; \
+	if [ -n "$$changes" ]; then \
+		echo "Release preparation requires a clean working tree." >&2; \
+		printf '%s\n' "$$changes" >&2; \
+		exit 1; \
+	fi
+	$(MULTIMOD) prerelease -m "$(MODSET)" --apply
+	@changes=$$($(GIT) diff --name-only) || exit 1; \
+	if [ -n "$$changes" ]; then $(MAKE) go-mod-tidy; fi
 
 COMMIT ?= "HEAD"
 .PHONY: add-tags

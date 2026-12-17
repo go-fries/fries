@@ -13,7 +13,6 @@ The [Makefile](Makefile) provides the release commands. [versions.yaml](versions
 | Remote | `origin` |
 | Module set | `stable` |
 | Release branch | `release/<version>` |
-| Generated preparation branch | `prerelease_stable_<version>` |
 | Root module tag | `<version>` |
 | Component module tag | `<module-directory>/<version>` |
 | Release PR title | `Release <version>` |
@@ -23,7 +22,7 @@ All modules in `module-sets.stable.modules` share one release version. The `inte
 
 Use a Go toolchain supported by the repository, Git, Make, and an authenticated GitHub CLI (`gh`) with permission to push branches and tags and publish releases. The current minimum Go version is `1.26.0`; check [go.mod](go.mod) when preparing a release. Make builds the required tools in `.tools` as needed.
 
-Configure a Git author identity and working tag signing before tagging. The pinned `multimod` invokes `git tag -a -s`, so its tags are signed annotated tags. The signing key and signing program must be accessible in the release shell.
+Configure a Git author identity and working tag signing before tagging. The pinned [`multimod`](https://github.com/flc1125/go-build-tools/blob/v0.2.0/docs/multimod.md) invokes `git tag -a -s`, so its tags are signed annotated tags. The signing key and signing program must be accessible in the release shell.
 
 The current workflows validate branches and PRs; they do not create release tags or publish GitHub releases. PR merging, tag publication, and GitHub release publication are separate steps.
 
@@ -73,33 +72,25 @@ Create the release branch:
 git switch -c "release/$VERSION"
 ```
 
-Edit `module-sets.stable.version` in `versions.yaml` to match `$VERSION`, including its `v` prefix. Check that all public modules being released are listed in the stable set and that exclusions remain intentional. Commit the configuration before running preparation:
+Set `module-sets.stable.version` in `versions.yaml` to `$VERSION`, including the `v` prefix. Check the stable module list and exclusions. Commit the configuration so preparation starts with a clean working tree.
 
 ```sh
 git add versions.yaml
-git commit -m "chore(release): prepare $VERSION"
+git commit -m "chore(release): set stable version to $VERSION"
 git status --short --branch
 make prerelease MODSET="$MODSET"
 ```
 
-Preparation requires a clean working tree. The command:
+`make prerelease` verifies the module sets and stops if Git reports staged, unstaged, or untracked files. It then runs `multimod prerelease -m "$MODSET" --apply` on the current branch.
 
-1. Verifies the module-set configuration and checks for existing version tags.
-2. Updates existing module-local `version.go` files for the stable set.
-3. Updates stable-module requirements across the repository's `go.mod` files, including excluded modules.
-4. Runs module tidying for the configured release modules.
-5. Creates `prerelease_stable_<version>` and commits the generated changes there.
-6. Returns to the original `release/<version>` branch after a successful run.
+`multimod` checks existing tags, updates the stable set's `version.go` files where present, and updates references to stable modules in every `go.mod`, including excluded modules. If any files change, Make runs `make go-mod-tidy` across the repository.
 
-Here, `prerelease` means release preparation. It does not publish a GitHub prerelease or imply an alpha, beta, or release-candidate version.
-
-Merge the generated branch into the release branch and review the complete preparation diff:
+Review the unstaged changes on `release/$VERSION`. Preparation creates no branches, commits, tags, or GitHub releases.
 
 ```sh
-git merge --ff-only "prerelease_${MODSET}_${VERSION}"
-git diff --check "origin/$BASE_BRANCH...HEAD"
-git diff "origin/$BASE_BRANCH...HEAD"
 git status --short --branch
+git diff --check
+git diff
 ```
 
 Confirm that `versions.yaml`, existing `Version()` helpers, and intra-repository module requirements agree. `Version()` returns the version without the `v` prefix. Modules without a `version.go` file are still released and tagged when they belong to the stable set. Review any `go.sum` changes as well.
@@ -113,7 +104,24 @@ make test-unit
 git status --short --branch
 ```
 
-`make lint` runs module tidying and may modify dependency files. Review and commit any required changes before pushing. Run `make test-integration` with Redis and MySQL provisioned as described in [the integration test instructions](CONTRIBUTING.md#service-independent-and-integration-suites). Short-mode tests alone do not validate service-backed behavior.
+Run `make test-integration` with Redis and MySQL provisioned as described in [the integration test instructions](CONTRIBUTING.md#service-independent-and-integration-suites). Short-mode tests alone do not validate service-backed behavior.
+
+`make lint` can change dependency files. Review the final changes, including any new `go.sum` files, and stage the release files.
+
+```sh
+git add -- ':(glob)**/version.go' ':(glob)**/go.mod' ':(glob)**/go.sum'
+git diff --cached --check
+git diff --cached
+```
+
+Commit the reviewed updates on the same branch and check the complete PR diff.
+
+```sh
+git commit -m "chore(release): align module versions for $VERSION"
+git diff --check "origin/$BASE_BRANCH...HEAD"
+git diff "origin/$BASE_BRANCH...HEAD"
+git status --short --branch
+```
 
 ## 3. Open and merge the release PR
 
@@ -169,10 +177,20 @@ git log -1 --oneline
 
 Confirm that the worktree is clean, the branch is synchronized with `origin/4.x`, and `HEAD` is the intended release commit. If more commits have landed since the release PR, review whether they belong in the release and have completed validation. Check that `versions.yaml` still specifies `$VERSION` and the intended module membership. Stop if these conditions are not met.
 
-Pin the checked commit explicitly, then create local tags:
+Pin the checked commit and preview the tags for the stable set before signing.
 
 ```sh
 RELEASE_COMMIT=$(git rev-parse HEAD)
+make verify-mods
+mkdir -p .docs/releases
+.tools/multimod tag -m "$MODSET" --preview-tags > ".docs/releases/$VERSION.expected-tags"
+LC_ALL=C sort -o ".docs/releases/$VERSION.expected-tags" ".docs/releases/$VERSION.expected-tags"
+cat ".docs/releases/$VERSION.expected-tags"
+```
+
+Check the root tag, component prefixes, and version against `versions.yaml`. Then create the local tags.
+
+```sh
 make add-tags MODSET="$MODSET" COMMIT="$RELEASE_COMMIT"
 git tag --points-at "$RELEASE_COMMIT" --list "$VERSION" "*/$VERSION"
 ```
@@ -188,22 +206,9 @@ cache/redis/v4.2.0
 kratos/middleware/otel/v4.2.0
 ```
 
-This is only an illustration, not the full tag list. Generate the expected list from the stable set in `versions.yaml` and compare it with the actual local tags:
+Compare the full preview with the actual local tags and inspect each tag's target.
 
 ```sh
-mkdir -p .docs/releases
-awk -v version="$VERSION" '
-  /^excluded-modules:/ { exit }
-  /^  stable:/ { selected = 1; next }
-  selected && /^  [^ ]/ { selected = 0 }
-  selected && $1 == "-" {
-    module = $2
-    sub(/^github[.]com\/go-fries\/fries/, "", module)
-    sub(/\/v4$/, "", module)
-    print (module == "" ? "" : substr(module, 2) "/") version
-  }
-' versions.yaml | LC_ALL=C sort > ".docs/releases/$VERSION.expected-tags"
-
 git tag --list "$VERSION" "*/$VERSION" | LC_ALL=C sort > ".docs/releases/$VERSION.local-tags"
 diff -u ".docs/releases/$VERSION.expected-tags" ".docs/releases/$VERSION.local-tags"
 
@@ -332,21 +337,13 @@ git diff --cached
 git status --short --ignored
 ```
 
-Commit the version configuration and any intended source changes before retrying. Keep drafts under the repository-ignored `.docs/` directory. If Git reports a clean worktree but the tool disagrees, inspect the relevant ignore rules with `git check-ignore -v <path>`; the tool uses a Git library whose ignore handling can differ from the Git CLI. Do not discard unrelated work to satisfy the check.
+Commit the version configuration before running `make prerelease`. Keep drafts under the ignored `.docs/` directory. Preserve any unrelated work separately. If preparation already produced the changes, review them before deciding whether to retry.
 
-### The generated preparation branch already exists
+### Preparation stops after updating files
 
-A repeated preparation run can fail when `prerelease_stable_<version>` already exists. It may have modified version files before attempting to create the branch, and other failures can also leave preparation incomplete.
+If dependency tidying fails, fix the reported error and rerun `make go-mod-tidy` on the release branch. Review the resulting diff and resume validation in [step 2](#2-prepare-the-release).
 
-```sh
-git status --short --branch
-git diff
-git diff --cached
-git log --oneline "HEAD..prerelease_${MODSET}_${VERSION}"
-git diff "HEAD...prerelease_${MODSET}_${VERSION}"
-```
-
-Inspect the current branch as well as the existing preparation branch. If its changes are correct, reuse it after resolving any failed-run changes in the worktree. If regeneration is necessary, preserve the existing branch under an unused backup name, undo only changes produced by the failed run, and retry from the clean release branch. Do not delete a branch or reset the worktree without first checking for unique work.
+If version updates were incomplete, inspect `git status` and `git diff`. Preserve unrelated work, undo only changes from the failed run, and retry `make prerelease MODSET="$MODSET"` from the clean release branch.
 
 ### Tag creation fails or version tags already exist
 
@@ -366,4 +363,4 @@ If any remote tag points to the wrong commit, stop and investigate. Do not repai
 - Every module in the release commit's stable set has the expected remote tag at the intended commit.
 - The GitHub release uses the root tag, is published as a stable release, and is marked Latest.
 - The rendered release notes contain the intended upgrade and migration instructions and complete change inventory.
-- Local release and generated preparation branches may be removed after verifying their changes are preserved. Squash merges can prevent Git's ancestry-based merged-branch check from recognizing them; inspect their changes before forcing local deletion.
+- Remove the local release branch only after confirming that the merged PR preserved its changes. A squash merge can prevent Git from recognizing the branch as merged.
