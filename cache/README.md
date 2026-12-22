@@ -15,6 +15,7 @@ go get github.com/go-fries/fries/cache/v4
 *   **Automatic Serialization:** seamless handling of complex Go types using JSON (or other codecs).
 *   **Cache-aside `Remember`:** fetches cached values, or calls a callback and stores the result on cache miss.
 *   **Typed views:** reuse `Get`, `Set` and context-aware `Remember` for one value type.
+*   **[In-memory snapshots](#in-memory-snapshots):** cache successful loads with an optional TTL.
 
 ## Recommended usage
 
@@ -123,6 +124,37 @@ returned with an error is usable. The typed `Remember` reports
 `ErrWriteUnconfirmed` on `false, nil`, whereas the existing top-level `Remember`
 continues to check only the write error. Neither form merges concurrent misses
 or makes the read/load/write sequence atomic.
+
+## In-memory snapshots
+
+Use `SnapshotOnSuccess` to retry a failed load on the next lookup.
+`SnapshotWithErr` and `SnapshotWithExpireAndErr` also cache errors.
+All three store data in the instance and require no backend.
+
+In this example, `lookupUser` reuses one snapshot and calls the application's
+`findUser` function on a miss.
+
+```go
+var users cache.SnapshotOnSuccess[string, User]
+
+func lookupUser(ctx context.Context, id string) (User, error) {
+	return users.LookupWithTTL(id, func() (User, error) {
+		return findUser(ctx, id)
+	}, time.Minute)
+}
+```
+
+Use `users.Lookup(id, load)` to store a successful result without expiration.
+Both methods cache a nil value with a nil error. On failure they return the
+loader's value and error unchanged, even when refreshing an expired entry.
+
+Both methods share keys. A hit keeps the original deadline, if any. A new TTL
+starts when the loader succeeds and the value expires strictly after the
+deadline. Call `users.CleanupExpired()` to release expired entries that may
+never be read again, or `users.Reset()` to clear all entries.
+
+Concurrent calls are safe. The loader holds the instance's write lock, so it
+blocks other keys and must avoid calling methods on the same snapshot.
 
 ## Operation results
 

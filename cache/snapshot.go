@@ -117,3 +117,80 @@ func (c *SnapshotWithExpireAndErr[K, V]) Reset() {
 	defer c.mu.Unlock()
 	c.data = nil
 }
+
+// SnapshotOnSuccess caches a value only when its loader returns a nil error.
+// Its zero value is ready to use. It is safe for concurrent use and must not
+// be copied after first use. Loaders run under the snapshot's write lock and
+// must not call back into the same snapshot.
+type SnapshotOnSuccess[K comparable, V any] Snapshot[K, snapshotEntry[V]]
+
+type snapshotEntry[V any] struct {
+	value     V
+	expiresAt time.Time
+}
+
+func (e snapshotEntry[V]) expired() bool {
+	return !e.expiresAt.IsZero() && time.Now().After(e.expiresAt)
+}
+
+// Lookup returns the cached value or calls fn on a miss. It caches successful
+// results, including nil values, without expiration. On error, Lookup returns
+// both results unchanged and the next lookup can retry.
+func (s *SnapshotOnSuccess[K, V]) Lookup(key K, fn func() (V, error)) (V, error) {
+	return s.lookup(key, fn, nil)
+}
+
+// LookupWithTTL works like Lookup with a TTL that starts when fn succeeds.
+// The value expires strictly after its deadline. A zero TTL sets the deadline
+// to the load time. Both methods share entries and preserve the TTL on a hit.
+func (s *SnapshotOnSuccess[K, V]) LookupWithTTL(key K, fn func() (V, error), ttl time.Duration) (V, error) {
+	return s.lookup(key, fn, &ttl)
+}
+
+func (s *SnapshotOnSuccess[K, V]) lookup(key K, fn func() (V, error), ttl *time.Duration) (V, error) {
+	s.mu.RLock()
+	entry, ok := s.data[key]
+	s.mu.RUnlock()
+	if ok && !entry.expired() {
+		return entry.value, nil
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if entry, ok := s.data[key]; ok && !entry.expired() {
+		return entry.value, nil
+	}
+
+	value, err := fn()
+	if err != nil {
+		delete(s.data, key)
+		return value, err
+	}
+	entry = snapshotEntry[V]{value: value}
+	if ttl != nil {
+		entry.expiresAt = time.Now().Add(*ttl)
+	}
+	if s.data == nil {
+		s.data = make(map[K]snapshotEntry[V])
+	}
+	s.data[key] = entry
+	return value, nil
+}
+
+// CleanupExpired removes expired entries and keeps entries without a TTL.
+func (s *SnapshotOnSuccess[K, V]) CleanupExpired() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, entry := range s.data {
+		if entry.expired() {
+			delete(s.data, key)
+		}
+	}
+}
+
+// Reset removes all entries, including those without a TTL.
+func (s *SnapshotOnSuccess[K, V]) Reset() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data = nil
+}

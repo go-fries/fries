@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -208,4 +209,155 @@ func TestSnapshotWithExpireAndErr_Reset(t *testing.T) {
 		assert.Equal(t, &snapshotValue{value: "new_value"}, lookup("after reset"))
 		assert.Equal(t, 2, calls)
 	})
+}
+
+func TestSnapshotOnSuccess_Lookup(t *testing.T) {
+	var snap SnapshotOnSuccess[string, *snapshotValue]
+	partial := &snapshotValue{value: "partial"}
+	fail := func() (*snapshotValue, error) { return partial, assert.AnError }
+
+	value, err := snap.Lookup("key", fail)
+	require.ErrorIs(t, err, assert.AnError)
+	assert.Same(t, partial, value)
+
+	value, err = snap.Lookup("key", func() (*snapshotValue, error) { return nil, nil })
+	require.NoError(t, err)
+	assert.Nil(t, value)
+
+	// A successful nil result is a hit.
+	value, err = snap.Lookup("key", fail)
+	require.NoError(t, err)
+	assert.Nil(t, value)
+}
+
+func TestSnapshotOnSuccess_LookupWithTTL(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var snap SnapshotOnSuccess[string, string]
+		const ttl = time.Second
+		fail := func() (string, error) { return "partial", assert.AnError }
+
+		value, err := snap.LookupWithTTL("key", func() (string, error) {
+			time.Sleep(ttl)
+			return "first", nil
+		}, ttl)
+		require.NoError(t, err)
+		assert.Equal(t, "first", value)
+
+		// A hit at the deadline does not extend the original TTL.
+		time.Sleep(ttl)
+		value, err = snap.LookupWithTTL("key", fail, time.Hour)
+		require.NoError(t, err)
+		assert.Equal(t, "first", value)
+
+		time.Sleep(time.Nanosecond)
+		value, err = snap.LookupWithTTL("key", fail, time.Hour)
+		require.ErrorIs(t, err, assert.AnError)
+		assert.Equal(t, "partial", value)
+
+		value, err = snap.Lookup("key", func() (string, error) { return "second", nil })
+		require.NoError(t, err)
+		assert.Equal(t, "second", value)
+
+		// A TTL supplied on a hit cannot shorten a non-expiring entry either.
+		value, err = snap.LookupWithTTL("key", fail, ttl)
+		require.NoError(t, err)
+		assert.Equal(t, "second", value)
+		time.Sleep(2 * ttl)
+		value, err = snap.Lookup("key", fail)
+		require.NoError(t, err)
+		assert.Equal(t, "second", value)
+	})
+}
+
+func TestSnapshotOnSuccess_LookupHonorsZeroTTL(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var snap SnapshotOnSuccess[string, int]
+		_, err := snap.LookupWithTTL("key", func() (int, error) { return 1, nil }, 0)
+		require.NoError(t, err)
+
+		reload := func() (int, error) { return 2, nil }
+		value, err := snap.Lookup("key", reload)
+		require.NoError(t, err)
+		assert.Equal(t, 1, value)
+
+		time.Sleep(time.Nanosecond)
+		value, err = snap.Lookup("key", reload)
+		require.NoError(t, err)
+		assert.Equal(t, 2, value)
+	})
+}
+
+func TestSnapshotOnSuccess_CleanupExpired(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var snap SnapshotOnSuccess[string, int]
+		load := func() (int, error) { return 1, nil }
+		_, err := snap.Lookup("permanent", load)
+		require.NoError(t, err)
+		_, err = snap.LookupWithTTL("expired", load, time.Second)
+		require.NoError(t, err)
+		_, err = snap.LookupWithTTL("at deadline", load, 2*time.Second)
+		require.NoError(t, err)
+
+		time.Sleep(2 * time.Second)
+		snap.CleanupExpired()
+
+		reload := func() (int, error) { return 2, nil }
+		for _, key := range []string{"permanent", "at deadline"} {
+			value, err := snap.Lookup(key, reload)
+			require.NoError(t, err)
+			assert.Equal(t, 1, value, key)
+		}
+		value, err := snap.Lookup("expired", reload)
+		require.NoError(t, err)
+		assert.Equal(t, 2, value)
+	})
+}
+
+func TestSnapshotOnSuccess_Reset(t *testing.T) {
+	var snap SnapshotOnSuccess[string, int]
+	load := func() (int, error) { return 1, nil }
+	_, err := snap.Lookup("permanent", load)
+	require.NoError(t, err)
+	_, err = snap.LookupWithTTL("temporary", load, time.Hour)
+	require.NoError(t, err)
+
+	snap.Reset()
+
+	for _, key := range []string{"permanent", "temporary"} {
+		value, err := snap.Lookup(key, func() (int, error) { return 2, nil })
+		require.NoError(t, err)
+		assert.Equal(t, 2, value, key)
+	}
+}
+
+func TestSnapshotOnSuccess_ConcurrentSafe(t *testing.T) {
+	var snap SnapshotOnSuccess[string, int32]
+	var calls, failures atomic.Int32
+	load := func() (int32, error) {
+		n := calls.Add(1)
+		if n == 1 {
+			return n, assert.AnError
+		}
+		return n, nil
+	}
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 32 {
+		wg.Go(func() {
+			<-start
+			value, err := snap.Lookup("key", load)
+			if err != nil {
+				failures.Add(1)
+				assert.ErrorIs(t, err, assert.AnError)
+				assert.Equal(t, int32(1), value)
+				return
+			}
+			assert.Equal(t, int32(2), value)
+		})
+	}
+	close(start)
+	wg.Wait()
+	assert.Equal(t, int32(1), failures.Load())
+	assert.Equal(t, int32(2), calls.Load())
 }

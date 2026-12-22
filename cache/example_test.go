@@ -2,6 +2,8 @@ package cache_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/go-fries/fries/cache/v4"
@@ -20,4 +22,31 @@ func ExampleTyped() {
 		}
 	}
 	_ = newUserQuery
+}
+
+func ExampleSnapshotOnSuccess() {
+	var names cache.SnapshotOnSuccess[int, string]
+	attempts := 0
+	load := func() (string, error) {
+		attempts++
+		if attempts == 1 {
+			return "", errors.New("temporarily unavailable")
+		}
+		return "Alice", nil
+	}
+
+	for range 3 {
+		name, err := names.Lookup(42, load)
+		if err != nil {
+			fmt.Println(err)
+			continue
+		}
+		fmt.Println(name)
+	}
+	fmt.Println("loads", attempts)
+	// Output:
+	// temporarily unavailable
+	// Alice
+	// Alice
+	// loads 2
 }
