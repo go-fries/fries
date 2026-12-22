@@ -7,4 +7,8 @@
 // NewRepository wraps a Store with aliases and conditional writes. Its Add
 // method can fall back to a non-atomic check followed by a write. Atomicity
 // depends on the backend's Add implementation.
+//
+// SnapshotOnSuccess caches successful loads in memory, optionally with a TTL.
+// Its zero value is ready to use. A failed load leaves the key available for
+// a retry on the next lookup.
 package cache
