@@ -261,15 +261,7 @@ verify-mods: $(MULTIMOD)
 .PHONY: prerelease
 prerelease: verify-mods
 	@[ "${MODSET}" ] || ( echo ">> env var MODSET is not set"; exit 1 )
-	@changes=$$($(GIT) status --porcelain --untracked-files=normal) || exit 1; \
-	if [ -n "$$changes" ]; then \
-		echo "Release preparation requires a clean working tree." >&2; \
-		printf '%s\n' "$$changes" >&2; \
-		exit 1; \
-	fi
-	$(MULTIMOD) prerelease -m "$(MODSET)" --apply
-	@changes=$$($(GIT) diff --name-only) || exit 1; \
-	if [ -n "$$changes" ]; then $(MAKE) go-mod-tidy; fi
+	$(MULTIMOD) prerelease -m "$(MODSET)"
 
 COMMIT ?= "HEAD"
 .PHONY: add-tags
