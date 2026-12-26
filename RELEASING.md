@@ -13,6 +13,7 @@ The [Makefile](Makefile) provides the release commands. [versions.yaml](versions
 | Remote | `origin` |
 | Module set | `stable` |
 | Release branch | `release/<version>` |
+| Local preparation branch | `prerelease_stable_<version>` |
 | Root module tag | `<version>` |
 | Component module tag | `<module-directory>/<version>` |
 | Release PR title | `Release <version>` |
@@ -22,7 +23,7 @@ All modules in `module-sets.stable.modules` share one release version. The `inte
 
 Use a Go toolchain supported by the repository, Git, Make, and an authenticated GitHub CLI (`gh`) with permission to push branches and tags and publish releases. The current minimum Go version is `1.26.0`; check [go.mod](go.mod) when preparing a release. Make builds the required tools in `.tools` as needed.
 
-Configure a Git author identity and working tag signing before tagging. The pinned [`multimod`](https://github.com/flc1125/go-build-tools/blob/v0.2.0/docs/multimod.md) invokes `git tag -a -s`, so its tags are signed annotated tags. The signing key and signing program must be accessible in the release shell.
+Configure a Git identity before preparing the release. The pinned [`multimod`](https://github.com/flc1125/go-build-tools/blob/v0.3.0/docs/multimod.md) uses Git to create the preparation commit. For signed annotated tags, it runs `git tag -a -s`. Make sure your signing key and signing program are available before tagging.
 
 The current workflows validate branches and PRs; they do not create release tags or publish GitHub releases. PR merging, tag publication, and GitHub release publication are separate steps.
 
@@ -66,13 +67,21 @@ Confirm that `$PREVIOUS_VERSION` is the intended published baseline, and that th
 
 ## 2. Prepare the release
 
-Create the release branch:
+Create the release branch and set the name of the local branch that `multimod` will generate.
 
 ```sh
 git switch -c "release/$VERSION"
+PREP_BRANCH="prerelease_${MODSET}_${VERSION}"
 ```
 
-Set `module-sets.stable.version` in `versions.yaml` to `$VERSION`, including the `v` prefix. Check the stable module list and exclusions. Commit the configuration so preparation starts with a clean working tree.
+Set `module-sets.stable.version` in `versions.yaml` to `$VERSION`, including the `v` prefix. Check the stable module list and exclusions. You can preview the planned updates before committing. The preview skips `go mod tidy` and leaves files untouched.
+
+```sh
+make verify-mods
+.tools/multimod prerelease -m "$MODSET" --dry-run
+```
+
+Commit the configuration on `release/$VERSION`. Check that the working tree is clean before running preparation.
 
 ```sh
 git add versions.yaml
@@ -81,47 +90,31 @@ git status --short --branch
 make prerelease MODSET="$MODSET"
 ```
 
-`make prerelease` verifies the module sets and stops if Git reports staged, unstaged, or untracked files. It then runs `multimod prerelease -m "$MODSET" --apply` on the current branch.
+`make prerelease` verifies the module sets and runs `multimod prerelease -m "$MODSET"`. The tool checks the working tree and local tags, then prepares the release in a temporary Git worktree. It updates existing `version.go` files and references to stable modules across the repository. It runs `go mod tidy -compat=1.17` in each selected module and any other module whose requirements changed.
 
-`multimod` checks existing tags, updates the stable set's `version.go` files where present, and updates references to stable modules in every `go.mod`, including excluded modules. If any files change, Make runs `make go-mod-tidy` across the repository.
+When changes remain, `multimod` creates one commit on `$PREP_BRANCH` and prints the branch name and commit hash. Your checkout stays on `release/$VERSION`. Nothing is pushed or tagged.
 
-Review the unstaged changes on `release/$VERSION`. Preparation creates no branches, commits, tags, or GitHub releases.
+Confirm that this run printed `Created branch` with the expected name. If it did not, [check the preparation result](#preparation-did-not-create-a-branch) before continuing. Review the generated commit and the complete release diff.
 
 ```sh
-git status --short --branch
-git diff --check
-git diff
+git log -1 --oneline "$PREP_BRANCH"
+git diff --check "origin/$BASE_BRANCH...$PREP_BRANCH"
+git diff "origin/$BASE_BRANCH...$PREP_BRANCH"
 ```
 
 Confirm that `versions.yaml`, existing `Version()` helpers, and intra-repository module requirements agree. `Version()` returns the version without the `v` prefix. Modules without a `version.go` file are still released and tagged when they belong to the stable set. Review any `go.sum` changes as well.
 
-Validate the prepared branch using [the repository validation commands](CONTRIBUTING.md#validation). A local baseline is:
+Fast-forward the release branch to the reviewed commit, then run the [repository validation commands](CONTRIBUTING.md#validation).
 
 ```sh
+git merge --ff-only "$PREP_BRANCH"
 make lint
 make build
 make test-unit
 git status --short --branch
 ```
 
-Run `make test-integration` with Redis and MySQL provisioned as described in [the integration test instructions](CONTRIBUTING.md#service-independent-and-integration-suites). Short-mode tests alone do not validate service-backed behavior.
-
-`make lint` can change dependency files. Review the final changes, including any new `go.sum` files, and stage the release files.
-
-```sh
-git add -- ':(glob)**/version.go' ':(glob)**/go.mod' ':(glob)**/go.sum'
-git diff --cached --check
-git diff --cached
-```
-
-Commit the reviewed updates on the same branch and check the complete PR diff.
-
-```sh
-git commit -m "chore(release): align module versions for $VERSION"
-git diff --check "origin/$BASE_BRANCH...HEAD"
-git diff "origin/$BASE_BRANCH...HEAD"
-git status --short --branch
-```
+`make lint` runs `go mod tidy -compat=1.26.0` across all modules. Review and commit any additional dependency changes on `release/$VERSION` before pushing. Run `make test-integration` with Redis and MySQL provisioned as described in [the integration test instructions](CONTRIBUTING.md#service-independent-and-integration-suites).
 
 ## 3. Open and merge the release PR
 
@@ -337,13 +330,13 @@ git diff --cached
 git status --short --ignored
 ```
 
-Commit the version configuration before running `make prerelease`. Keep drafts under the ignored `.docs/` directory. Preserve any unrelated work separately. If preparation already produced the changes, review them before deciding whether to retry.
+Commit the version configuration before running `make prerelease`. Keep drafts under the ignored `.docs/` directory and preserve unrelated work separately.
 
-### Preparation stops after updating files
+### Preparation did not create a branch
 
-If dependency tidying fails, fix the reported error and rerun `make go-mod-tidy` on the release branch. Review the resulting diff and resume validation in [step 2](#2-prepare-the-release).
-
-If version updates were incomplete, inspect `git status` and `git diff`. Preserve unrelated work, undo only changes from the failed run, and retry `make prerelease MODSET="$MODSET"` from the clean release branch.
+- **No changes.** The command can succeed without creating a branch when all tags already exist, the files are current, or tidying removes the only change. Check `versions.yaml`, the local tags, and the release diff. Stop if the version is already published. If the release branch already contains all intended changes, proceed directly to validation.
+- **Branch already exists.** Inspect `git log --oneline "HEAD..$PREP_BRANCH"` and `git diff "HEAD...$PREP_BRANCH"`. Confirm the existing commit belongs to this release before reusing it. If you need to regenerate it, first preserve the old branch under a different name.
+- **Update, tidy, or commit failed.** The temporary worktree isolates these changes from your checkout. Fix the reported error and rerun `make prerelease MODSET="$MODSET"` from the clean release branch.
 
 ### Tag creation fails or version tags already exist
 
@@ -363,4 +356,4 @@ If any remote tag points to the wrong commit, stop and investigate. Do not repai
 - Every module in the release commit's stable set has the expected remote tag at the intended commit.
 - The GitHub release uses the root tag, is published as a stable release, and is marked Latest.
 - The rendered release notes contain the intended upgrade and migration instructions and complete change inventory.
-- Remove the local release branch only after confirming that the merged PR preserved its changes. A squash merge can prevent Git from recognizing the branch as merged.
+- Remove the local release and preparation branches only after confirming that the merged PR preserved their changes. A squash merge can prevent Git from recognizing the branches as merged.
