@@ -3,7 +3,7 @@ module github.com/go-fries/fries/gin/v4
 go 1.26.0
 
 require (
-	github.com/gin-gonic/gin v1.12.0
+	github.com/gin-gonic/gin v1.13.0
 	github.com/stretchr/testify v1.12.1
 )
 
