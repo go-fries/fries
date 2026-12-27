@@ -22,10 +22,6 @@
       "enabled": true
     },
     {
-      "matchPackageNames": ["go.opentelemetry.io/build-tools/**", "go.opentelemetry.io/build-tools"],
-      "groupName": "go.opentelemetry.io/build-tools"
-    },
-    {
       "matchPackageNames": ["google.golang.org/api", "google.golang.org/grpc", "google.golang.org/protobuf"],
       "groupName": "google.golang.org"
     },

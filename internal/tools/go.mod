@@ -4,10 +4,9 @@ go 1.26.0
 
 require (
 	github.com/bufbuild/buf v1.65.0
-	github.com/flc1125/go-build-tools v0.3.0
+	github.com/flc1125/go-build-tools v0.3.1-0.20261226161107-0e1c4984d37d
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/wadey/gocovmerge v0.0.0-20160331181800-b5bfa59ec0ad
-	go.opentelemetry.io/build-tools/crosslink v0.32.0
 	golang.org/x/exp v0.0.0-20261221221335-b60be12c2001
 )
 
@@ -286,7 +285,6 @@ require (
 	go.lsp.dev/protocol v0.12.0 // indirect
 	go.lsp.dev/uri v0.3.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
-	go.opentelemetry.io/build-tools v0.32.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0 // indirect

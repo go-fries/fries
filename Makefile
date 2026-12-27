@@ -39,7 +39,7 @@ CODECOVFIX = $(TOOLS)/codecovfix
 $(TOOLS)/codecovfix: PACKAGE=github.com/go-fries/fries/$(TOOLS_MOD_PATH)/v4/codecovfix
 
 CROSSLINK = $(TOOLS)/crosslink
-$(CROSSLINK): PACKAGE=go.opentelemetry.io/build-tools/crosslink
+$(CROSSLINK): PACKAGE=github.com/flc1125/go-build-tools/cmd/crosslink
 
 BUF = $(TOOLS)/buf
 $(TOOLS)/buf: PACKAGE=github.com/bufbuild/buf/cmd/buf
