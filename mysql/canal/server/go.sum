@@ -20,8 +20,8 @@ github.com/pingcap/failpoint v0.0.0-20261229091009-b2ff444e12fb h1:3DBfB1bNfUP3a
 github.com/pingcap/failpoint v0.0.0-20261229091009-b2ff444e12fb/go.mod h1:jimwlLpI/XtwQdlZML15HS+j4rirvwZM0GLY07wwgOo=
 github.com/pingcap/log v1.1.1-0.20261209131241-bd396e2ca273 h1:vg/E2+3dYlBU03xB5Wygz5Vsecug/wOgThnQHdjcKMQ=
 github.com/pingcap/log v1.1.1-0.20261209131241-bd396e2ca273/go.mod h1:pxfz2oJfAuhwrb3/rcLqD//GS/5gRP4gD022iP3cEO0=
-github.com/pingcap/tidb/pkg/parser v0.0.0-20260802155152-c25caa6b2d25 h1:FrDUNWeyx48swSxirvZLKV2Eafml0de4m6zLCmZAiT4=
-github.com/pingcap/tidb/pkg/parser v0.0.0-20260802155152-c25caa6b2d25/go.mod h1:zDLDsfNBU5+L6T4J9/OgWAHc/WZvMUjbpgHqQ/t3yKo=
+github.com/pingcap/tidb/pkg/parser v0.0.0-20270101173226-cf990ca715fc h1:psuEYx+bh5bpHXOAUNsLaeTf/KvR4oqNnrg9pZ68li4=
+github.com/pingcap/tidb/pkg/parser v0.0.0-20270101173226-cf990ca715fc/go.mod h1:XEb47aWhoyxiATE2QINEetOfdbwsauNVGBKReBloGAU=
 github.com/shopspring/decimal v1.6.0 h1:DcTwjCj4tJPLuGZYsR9W0hyX9pQwMIkdo26Ig1T9xX4=
 github.com/shopspring/decimal v1.6.0/go.mod h1:gawqmDU56v4yIKSwfBSFip1HdCCXN8/+DMd9qYNcwME=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
